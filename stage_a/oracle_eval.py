@@ -260,7 +260,7 @@ def make_plots(res: dict, outdir: Path) -> list[str]:
             ax.plot(ks, ys, color=SERIES[i], marker=MARKERS[i], markersize=6, linewidth=1.5,
                     label=f"N={n_deg}", markeredgecolor="white", markeredgewidth=1)
         ax.axhline(thr, color=INK2, linestyle="--", linewidth=1)
-        ax.text(1.95, thr * 1.4, "gate P1 threshold", color=INK2, fontsize=8, va="bottom")
+        ax.text(1.95, thr / 1.5, "gate P1 threshold", color=INK2, fontsize=8, va="top")
         ax.set_yscale("log")
         ax.set_xticks(ks)
         ax.set_xlabel("chain length k")
@@ -286,7 +286,7 @@ def make_plots(res: dict, outdir: Path) -> list[str]:
     ax.hist(lipd["bound9"], bins=bins, histtype="step", linewidth=1.5, color=SERIES[1],
             label="bound sum k^2|c_k| (degree 8)")
     ax.axvline(1.0, color=INK2, linestyle="--", linewidth=1)
-    ax.text(1.03, ax.get_ylim()[1] * 0.92, "L = 1", color=INK2, fontsize=8)
+    ax.text(0.97, ax.get_ylim()[1] * 0.92, "L = 1", color=INK2, fontsize=8, ha="right")
     ax.set_xscale("log")
     ax.set_xlabel("Lipschitz constant (per map)")
     ax.set_ylabel("maps")
