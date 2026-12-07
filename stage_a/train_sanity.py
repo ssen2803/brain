@@ -51,6 +51,26 @@ class Config:
     seed_val_data: int = 200
     seed_test_data: int = 300
     stop_grad_target: bool = True
+    decoder: str = "analytic"            # "analytic" (3a) או "learned" (3b)
+    dec_width: int = M.DEC_WIDTH
+    lr_schedule: str = "cosine_all"      # "cosine_all" (3a) או "cosine_after_warmup" (3b)
+    eta_min_frac: float = 0.1
+
+
+def build_model(cfg: Config) -> M.Sanity3a:
+    if cfg.decoder == "analytic":
+        return M.Sanity3a(cfg.width)
+    if cfg.decoder == "learned":
+        return M.Sanity3b(cfg.width, cfg.dec_width)
+    raise ValueError(f"unknown decoder {cfg.decoder!r}")
+
+
+def lr_factor(step: int, switch: int | None, cfg: Config) -> float:
+    """לוח הזמנים של 3b: קבוע עד מעבר ה־warmup, ואחריו cosine עד eta_min_frac בסוף האימון."""
+    if switch is None:
+        return 1.0
+    frac = min(1.0, (step - switch) / max(cfg.steps - switch, 1))
+    return cfg.eta_min_frac + (1.0 - cfg.eta_min_frac) * 0.5 * (1.0 + np.cos(np.pi * frac))
 
 
 # ---------- דאטה ----------
@@ -155,13 +175,19 @@ def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms
               verbose: bool = True) -> tuple[M.Sanity3a, dict]:
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    model = M.Sanity3a(cfg.width)
+    model = build_model(cfg)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.steps, eta_min=0.1 * cfg.lr)
+    if cfg.lr_schedule == "cosine_all":
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.steps,
+                                                           eta_min=cfg.eta_min_frac * cfg.lr)
+    elif cfg.lr_schedule == "cosine_after_warmup":
+        sched = None
+    else:
+        raise ValueError(f"unknown lr_schedule {cfg.lr_schedule!r}")
     S = cfg.steps
     rec_hist = np.zeros(S)
-    step_log = {k: np.zeros(S) for k in ("grad_norm", "clipped", "rec", "eq", "comp", "p99", "w")}
+    step_log = {k: np.zeros(S) for k in ("grad_norm", "clipped", "rec", "eq", "comp", "p99", "w", "lr")}
     val_log, switch, best = [], None, (np.inf, None, None)
     t0 = time.time()
     for step in range(S):
@@ -171,8 +197,13 @@ def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms
         opt.zero_grad(set_to_none=True)
         total.backward()
         gn = float(torch.nn.utils.clip_grad_norm_(params, cfg.clip))
+        if sched is None:
+            for group in opt.param_groups:
+                group["lr"] = cfg.lr * lr_factor(step, switch, cfg)
+        step_log["lr"][step] = opt.param_groups[0]["lr"]
         opt.step()
-        sched.step()
+        if sched is not None:
+            sched.step()
         rec_hist[step] = float(parts["rec"])
         for k in ("rec", "eq", "comp", "p99"):
             step_log[k][step] = float(parts[k])

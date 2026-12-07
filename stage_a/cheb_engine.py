@@ -122,3 +122,19 @@ def conj_z2(c: Tensor) -> Tensor:
     k = torch.arange(c.shape[-1], device=c.device)
     sign = torch.where(k % 2 == 0, -1.0, 1.0).to(c.dtype)
     return c * sign
+
+
+def conj_affine(c: Tensor, a, b) -> Tensor:
+    """הצמדה אפינית: f ↦ φ∘f∘φ⁻¹ עם φ(x) = a·x + b.
+
+    מדויקת: הארגומנט הפנימי של הקומפוזיציה הראשונה אפיני, והחיצוני של השנייה אפיני.
+    המקרה a = −1, b = 0 הוא conj_z2. a ו־b יכולים להיות טנזורים עם גרדיאנט.
+    """
+    a = torch.as_tensor(a, dtype=c.dtype, device=c.device)
+    b = torch.as_tensor(b, dtype=c.dtype, device=c.device)
+    shape = c.shape[:-1] + (1,)
+    a_, b_ = a.expand(shape), b.expand(shape)
+    rest = c.new_zeros(c.shape[:-1] + (c.shape[-1] - 2,))
+    phi = torch.cat([b_, a_, rest], -1)
+    phi_inv = torch.cat([-b_ / a_, 1.0 / a_, rest], -1)
+    return compose(phi, compose(c, phi_inv))

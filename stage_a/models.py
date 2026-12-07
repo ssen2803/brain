@@ -1,8 +1,9 @@
-"""רכיבי ספרינט 3a: מקודד, הטלה רדיאלית חלקה, מפענח אנליטי ומקודד LSQ (אורקל).
+"""רכיבי ספרינטים 3a ו־3b: מקודד, הטלה רדיאלית חלקה, מפענח אנליטי, מפענח נלמד ומקודד LSQ (אורקל).
 
 חוזה:
 - ההטלה מופעלת רק על פלט המקודד (`Sanity3a.encode`), ולעולם לא על פלט C (`Sanity3a.compose`).
 - המפענח האנליטי: D(z)(t_j) = Σ c_k T_k(t_j) על 64 הנקודות האחידות, בלי פרמטרים.
+- המפענח הנלמד (3b): MLP קטן, בלי skip ובלי שום מטריצה אנליטית.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ N = 8
 R_MAX = 0.98
 P_CLAMP = 8.0
 N_SUP_GRID = 257
+DEC_WIDTH = 128
 
 
 class SmoothRadialClamp(nn.Module):
@@ -92,3 +94,27 @@ class Sanity3a(nn.Module):
 
     def decode(self, z: Tensor) -> Tensor:
         return self.decoder(z)
+
+
+class LearnedDecoder(nn.Module):
+    """MLP ‏[B, N+1] → [B, 64] עם `depth` שכבות נסתרות ברוחב `width` ו־SiLU."""
+
+    def __init__(self, n_in: int = N + 1, width: int = DEC_WIDTH, depth: int = 2, n_out: int = 64):
+        super().__init__()
+        layers, d = [], n_in
+        for _ in range(depth):
+            layers += [nn.Linear(d, width), nn.SiLU()]
+            d = width
+        layers.append(nn.Linear(d, n_out))
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, z: Tensor) -> Tensor:
+        return self.net(z)
+
+
+class Sanity3b(Sanity3a):
+    """כמו Sanity3a, עם מפענח נלמד. המקודד נבנה ראשון, ולכן האתחול שלו זהה ל־3a באותו זרע."""
+
+    def __init__(self, width: int = 256, dec_width: int = DEC_WIDTH):
+        super().__init__(width)
+        self.decoder = LearnedDecoder(width=dec_width)
