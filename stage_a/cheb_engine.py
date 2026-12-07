@@ -31,11 +31,33 @@ def _nodes_np(n: int, N: int) -> tuple[np.ndarray, np.ndarray]:
     return np.cos(theta), np.cos(np.outer(theta, np.arange(N + 1)))
 
 
+_NODE_CACHE: dict = {}
+
+
 def nodes(n: int, N: int, dtype=torch.float64, device=None) -> tuple[Tensor, Tensor]:
-    """צמתים x[n] ומטריצה V[n, N+1] = T_k(x_i), מחושבים ב־FP64 ומומרים ל־dtype."""
-    x, V = _nodes_np(n, N)
-    return (torch.tensor(x, dtype=dtype, device=device),
-            torch.tensor(V, dtype=dtype, device=device))
+    """צמתים x[n] ומטריצה V[n, N+1] = T_k(x_i), מחושבים ב־FP64 ומומרים ל־dtype.
+
+    התוצאה נשמרת במטמון לפי (n, N, dtype, device), כדי שעל GPU לא תהיה העתקה מהמארח בכל
+    קריאה ל־compose. הטנזורים המוחזרים משותפים: אסור לשנות אותם במקום.
+    """
+    dev = torch.device(device) if device is not None else torch.device("cpu")
+    key = (n, N, dtype, dev)
+    hit = _NODE_CACHE.get(key)
+    if hit is None:
+        x, V = _nodes_np(n, N)
+        hit = (torch.tensor(x, dtype=dtype, device=dev), torch.tensor(V, dtype=dtype, device=dev))
+        _NODE_CACHE[key] = hit
+    return hit
+
+
+def _proj_weights(n: int, N: int, dtype, device) -> Tensor:
+    key = ("w", n, N, dtype, torch.device(device))
+    hit = _NODE_CACHE.get(key)
+    if hit is None:
+        hit = torch.full((N + 1,), 2.0 / n, dtype=dtype, device=device)
+        hit[0] = 1.0 / n
+        _NODE_CACHE[key] = hit
+    return hit
 
 
 def _check_pair(f: Tensor, g: Tensor) -> None:
@@ -68,9 +90,7 @@ def compose(f: Tensor, g: Tensor, n: int | None = None) -> Tensor:
     _, V = nodes(n, N, g.dtype, g.device)
     G = g @ V.T                                   # g בצמתים: [..., n]
     F = evaluate(f, G)                            # f(g(x_i)): [..., n]
-    w = torch.full((N + 1,), 2.0 / n, dtype=g.dtype, device=g.device)
-    w[0] = 1.0 / n
-    return (F @ V) * w
+    return (F @ V) * _proj_weights(n, N, g.dtype, g.device)
 
 
 def _as_list(maps: Sequence[Tensor] | Tensor) -> list[Tensor]:

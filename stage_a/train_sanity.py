@@ -60,9 +60,14 @@ class Config:
     warmup_fixed: int = 500
     var_floor: str = "per_degree"        # "per_degree" (3a, 3b, מכויל על LSQ), "trace" (3b-v2) או "none"
     var_trace_min: float = 0.15
+    model: str = ""                      # ספרינט 4: "cheb", "matrix", "latent_mlp", "additive" (ריק = 3a/3b)
+    device: str = "cpu"
 
 
 def build_model(cfg: Config) -> M.Sanity3a:
+    if cfg.model:
+        from stage_a import baselines
+        return baselines.build(cfg.model, cfg.width, cfg.dec_width)
     if cfg.decoder == "analytic" and not cfg.spectral_precond:
         return M.Sanity3a(cfg.width)
     if cfg.decoder == "learned":
@@ -92,6 +97,9 @@ class PairSet:
 
     def take(self, idx) -> "PairSet":
         return PairSet(self.x1[idx], self.x2[idx], self.x12[idx])
+
+    def to(self, device) -> "PairSet":
+        return PairSet(self.x1.to(device), self.x2.to(device), self.x12.to(device))
 
 
 def make_pairs(n: int, seed: int) -> PairSet:
@@ -142,7 +150,7 @@ def make_norms(train: PairSet, frac: float, floor: str = "per_degree") -> Norms:
 
 def variance_penalty(Z: torch.Tensor, norms: Norms, cfg: Config) -> torch.Tensor:
     if cfg.var_floor == "per_degree":
-        return (F.relu(1.0 - Z[:, 1:].std(0) / norms.gamma) ** 2).mean()
+        return (F.relu(1.0 - Z[:, 1:].std(0) / norms.gamma.to(Z.device)) ** 2).mean()
     if cfg.var_floor == "trace":
         return F.relu(1.0 - Z.var(0).sum() / cfg.var_trace_min) ** 2
     if cfg.var_floor == "none":
@@ -166,7 +174,7 @@ def compute_losses(model: M.Sanity3a, b: PairSet, norms: Norms, w: float, cfg: C
     denom = z12.detach().var(0).sum().clamp_min(1e-12)            # sg(tr Cov)
     eq_i = ((pred - tgt) ** 2).sum(1) / denom
     comp_i = ((model.decode(pred) - b.x12) ** 2).mean(1) / norms.var_x12
-    reg = (Z.abs() * K2).sum(1).mean()
+    reg = model.reg(Z) if hasattr(model, "reg") else (Z.abs() * K2.to(Z.device)).sum(1).mean()
     var_pen = variance_penalty(Z, norms, cfg)
     total = (rec_i.mean() + w * (cfg.lam_eq * eq_i.mean() + cfg.lam_comp * comp_i.mean())
              + cfg.lam_reg * reg + cfg.lam_var * var_pen)
@@ -192,8 +200,10 @@ def validate(model: M.Sanity3a, val: PairSet, norms: Norms, cfg: Config) -> dict
 def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms,
               verbose: bool = True) -> tuple[M.Sanity3a, dict]:
     torch.manual_seed(seed)
-    gen = torch.Generator().manual_seed(seed)
-    model = build_model(cfg)
+    gen = torch.Generator().manual_seed(seed)                     # על CPU: אותו רצף אינדקסים בכל התקן
+    device = torch.device(cfg.device)
+    model = build_model(cfg).to(device)
+    train, val = train.to(device), val.to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=cfg.weight_decay)
     if cfg.lr_schedule == "cosine_all":
@@ -209,12 +219,12 @@ def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms
     val_log, switch, best = [], None, (np.inf, None, None)
     t0 = time.time()
     for step in range(S):
-        idx = torch.randint(len(train), (cfg.batch,), generator=gen)
+        idx = torch.randint(len(train), (cfg.batch,), generator=gen).to(device)
         w = 0.0 if switch is None else min(1.0, (step - switch + 1) / cfg.ramp)
         total, parts = compute_losses(model, train.take(idx), norms, w, cfg)
         opt.zero_grad(set_to_none=True)
         total.backward()
-        gn = float(torch.nn.utils.clip_grad_norm_(params, cfg.clip))
+        gn_t = torch.nn.utils.clip_grad_norm_(params, cfg.clip)
         if sched is None:
             for group in opt.param_groups:
                 group["lr"] = cfg.lr * lr_factor(step, switch, cfg)
@@ -222,9 +232,10 @@ def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms
         opt.step()
         if sched is not None:
             sched.step()
-        rec_hist[step] = float(parts["rec"])
-        for k in ("rec", "eq", "comp", "p99"):
-            step_log[k][step] = float(parts[k])
+        gn, rec, eq, comp, p99 = torch.stack([gn_t, parts["rec"], parts["eq"], parts["comp"],
+                                              parts["p99"]]).tolist()            # סנכרון אחד לצעד
+        rec_hist[step] = rec
+        step_log["rec"][step], step_log["eq"][step], step_log["comp"][step], step_log["p99"][step] = rec, eq, comp, p99
         step_log["grad_norm"][step], step_log["clipped"][step], step_log["w"][step] = gn, gn > cfg.clip, w
         done = step + 1
         m = min(100, cfg.warmup_window)                           # חלון הממוצע

@@ -50,13 +50,13 @@ def train_probe(model: M.Sanity3a, train: T.PairSet, val: T.PairSet, norms: T.No
         Zv = model.encode(Xv)
     torch.manual_seed(10_000 + seed)
     gen = torch.Generator().manual_seed(10_000 + seed)
-    probe = M.LearnedDecoder(width=cfg.probe_width, depth=cfg.probe_depth)
+    probe = M.LearnedDecoder(width=cfg.probe_width, depth=cfg.probe_depth).to(Z.device)
     opt = torch.optim.AdamW(probe.parameters(), lr=cfg.probe_lr, weight_decay=cfg.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.probe_steps,
                                                        eta_min=cfg.eta_min_frac * cfg.probe_lr)
     best, val_log, t0 = (np.inf, None, None), [], time.time()
     for step in range(cfg.probe_steps):
-        idx = torch.randint(len(X), (cfg.probe_batch,), generator=gen)
+        idx = torch.randint(len(X), (cfg.probe_batch,), generator=gen).to(Z.device)
         loss = ((probe(Z[idx]) - X[idx]) ** 2).mean() / norms.var_x
         opt.zero_grad(set_to_none=True)
         loss.backward()
