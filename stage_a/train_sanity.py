@@ -55,14 +55,20 @@ class Config:
     dec_width: int = M.DEC_WIDTH
     lr_schedule: str = "cosine_all"      # "cosine_all" (3a) או "cosine_after_warmup" (3b)
     eta_min_frac: float = 0.1
+    spectral_precond: bool = False       # 3b-v2: z_raw · w_k לפני ההטלה
+    warmup_mode: str = "criterion"       # "criterion" (3a, 3b) או "fixed" (3b-v2)
+    warmup_fixed: int = 500
+    var_floor: str = "per_degree"        # "per_degree" (3a, 3b, מכויל על LSQ), "trace" (3b-v2) או "none"
+    var_trace_min: float = 0.15
 
 
 def build_model(cfg: Config) -> M.Sanity3a:
-    if cfg.decoder == "analytic":
+    if cfg.decoder == "analytic" and not cfg.spectral_precond:
         return M.Sanity3a(cfg.width)
     if cfg.decoder == "learned":
-        return M.Sanity3b(cfg.width, cfg.dec_width)
-    raise ValueError(f"unknown decoder {cfg.decoder!r}")
+        cls = M.Sanity3bV2 if cfg.spectral_precond else M.Sanity3b
+        return cls(cfg.width, cfg.dec_width)
+    raise ValueError(f"unsupported decoder/precond combination: {cfg.decoder!r}, {cfg.spectral_precond}")
 
 
 def lr_factor(step: int, switch: int | None, cfg: Config) -> float:
@@ -122,14 +128,26 @@ def make_test(n: int, seed: int) -> TestSet:
 class Norms:
     var_x: float
     var_x12: float
-    gamma: torch.Tensor      # רצפת סטיית התקן ל־c_1..c_8
+    gamma: torch.Tensor | None   # רצפת סטיית התקן ל־c_1..c_8 (רק במצב per_degree)
 
 
-def make_norms(train: PairSet, frac: float) -> Norms:
+def make_norms(train: PairSet, frac: float, floor: str = "per_degree") -> Norms:
+    """נרמול מהדאטה. LSQ מחושב רק עבור רצפת השונות לכל דרגה (3a, 3b)."""
     X = torch.cat([train.x1, train.x2, train.x12])
-    lsq = M.LsqEncoder()(X.double())
-    return Norms(var_x=float(X.var(0).mean()), var_x12=float(train.x12.var(0).mean()),
-                 gamma=(frac * lsq[:, 1:].std(0)).float())
+    gamma = None
+    if floor == "per_degree":
+        gamma = (frac * M.LsqEncoder()(X.double())[:, 1:].std(0)).float()
+    return Norms(var_x=float(X.var(0).mean()), var_x12=float(train.x12.var(0).mean()), gamma=gamma)
+
+
+def variance_penalty(Z: torch.Tensor, norms: Norms, cfg: Config) -> torch.Tensor:
+    if cfg.var_floor == "per_degree":
+        return (F.relu(1.0 - Z[:, 1:].std(0) / norms.gamma) ** 2).mean()
+    if cfg.var_floor == "trace":
+        return F.relu(1.0 - Z.var(0).sum() / cfg.var_trace_min) ** 2
+    if cfg.var_floor == "none":
+        return Z.new_zeros(())
+    raise ValueError(f"unknown var_floor {cfg.var_floor!r}")
 
 
 # ---------- הפסדים ----------
@@ -149,7 +167,7 @@ def compute_losses(model: M.Sanity3a, b: PairSet, norms: Norms, w: float, cfg: C
     eq_i = ((pred - tgt) ** 2).sum(1) / denom
     comp_i = ((model.decode(pred) - b.x12) ** 2).mean(1) / norms.var_x12
     reg = (Z.abs() * K2).sum(1).mean()
-    var_pen = (F.relu(1.0 - Z[:, 1:].std(0) / norms.gamma) ** 2).mean()
+    var_pen = variance_penalty(Z, norms, cfg)
     total = (rec_i.mean() + w * (cfg.lam_eq * eq_i.mean() + cfg.lam_comp * comp_i.mean())
              + cfg.lam_reg * reg + cfg.lam_var * var_pen)
     per_pair = rec_i.view(3, B).mean(0) + w * (cfg.lam_eq * eq_i + cfg.lam_comp * comp_i)
@@ -210,7 +228,10 @@ def train_one(cfg: Config, seed: int, train: PairSet, val: PairSet, norms: Norms
         step_log["grad_norm"][step], step_log["clipped"][step], step_log["w"][step] = gn, gn > cfg.clip, w
         done = step + 1
         m = min(100, cfg.warmup_window)                           # חלון הממוצע
-        if switch is None and done >= max(cfg.warmup_min, cfg.warmup_window + m):
+        if cfg.warmup_mode == "fixed":
+            if switch is None and done >= cfg.warmup_fixed:
+                switch = done
+        elif switch is None and done >= max(cfg.warmup_min, cfg.warmup_window + m):
             recent = rec_hist[done - m:done].mean()
             past = rec_hist[done - cfg.warmup_window - m:done - cfg.warmup_window].mean()
             if (past - recent) / past < cfg.warmup_rel or done >= cfg.warmup_max:

@@ -118,3 +118,23 @@ class Sanity3b(Sanity3a):
     def __init__(self, width: int = 256, dec_width: int = DEC_WIDTH):
         super().__init__(width)
         self.decoder = LearnedDecoder(width=dec_width)
+
+
+SPECTRAL_K0 = 2.0
+
+
+def spectral_weights(n_deg: int = N, k0: float = SPECTRAL_K0) -> Tensor:
+    """w_k = 1 / (1 + (k/k0)²), ל־k = 0..N. קבוע, לא תלוי בדאטה."""
+    k = torch.arange(n_deg + 1, dtype=torch.float32)
+    return 1.0 / (1.0 + (k / k0) ** 2)
+
+
+class Sanity3bV2(Sanity3b):
+    """3b עם התניה ספקטרלית קבועה על הפלט הגולמי של המקודד, לפני ההטלה."""
+
+    def __init__(self, width: int = 256, dec_width: int = DEC_WIDTH):
+        super().__init__(width, dec_width)
+        self.register_buffer("w_spec", spectral_weights())
+
+    def encode(self, x: Tensor) -> Tensor:
+        return self.clamp(self.encoder(x) * self.w_spec.to(x.dtype))
