@@ -12,6 +12,7 @@ from stage_a import labels_1a as L
 from stage_a import losses_1a as LS
 from stage_a import metrics_type as MT
 from stage_a import models as M
+from stage_a import train_sanity as T
 
 ROOT = Path(__file__).resolve().parents[2]
 S4_DATA = ROOT / "results" / "sprint4" / "data"
@@ -175,3 +176,75 @@ def test_regenerated_val_bank_matches_stored_pairs():
     pairs = np.load(S4_DATA / "pairs.npz")
     assert L.check_against(xs, [pairs["val_x1"], pairs["val_x2"]]) == 0.0
     assert set(np.unique(fams)) == set(MT.FAMILIES)
+
+
+# ---------- 6. שלב 1a-v2: ‏L_hp ותזמון (מפרט v2, סעיף 3.4) ----------
+
+def test_high_pass_gradient_is_exactly_zero_below_degree_6():
+    torch.manual_seed(6)
+    z = (torch.randn(5, M.N + 1, dtype=D) * 0.3).requires_grad_()
+    LS.high_pass_loss(z).backward()
+    g = z.grad
+    assert torch.equal(g[:, :6], torch.zeros_like(g[:, :6]))
+    k = torch.tensor([6.0, 7.0, 8.0], dtype=D)
+    assert torch.allclose(g[:, 6:], 2 * k ** 2 * z.detach()[:, 6:] / z.shape[0], rtol=1e-12, atol=0)
+    assert bool((g[:, 6:].abs() > 0).all())
+
+
+def test_high_pass_value_and_gradcheck():
+    z = torch.zeros(2, M.N + 1, dtype=D)
+    z[0, 6], z[1, 8] = 0.1, -0.2
+    assert abs(float(LS.high_pass_loss(z)) - (36 * 0.01 + 64 * 0.04) / 2) < 1e-15
+    torch.manual_seed(7)
+    zz = (torch.randn(4, M.N + 1, dtype=D) * 0.3).requires_grad_()
+    assert torch.autograd.gradcheck(LS.high_pass_loss, (zz,))
+
+
+def test_schedule_v2_milestones():
+    S = LS.schedule_v2
+    for s in (0, 250, 499):
+        assert S(s) == {"w": 0.0, "gamma_h1": 0.0}
+    assert S(1000)["gamma_h1"] == 0.0 and S(1000)["w"] < 1.0
+    assert S(2000)["w"] == 1.0 and abs(S(2000)["gamma_h1"] - 0.15) < 1e-15
+    assert S(3000)["gamma_h1"] == 0.3 and S(29_999)["gamma_h1"] == 0.3
+    for s in range(0, 2100, 7):                                   # אותה נוסחה כמו ב־`train_one`, switch = 500
+        assert S(s)["w"] == (0.0 if s < 500 else min(1.0, (s - 500 + 1) / 1500))
+
+
+def _toy_v2():
+    from stage_a import train_stage1a_v2 as TV2
+    cfg = TV2.base_config(device="cpu")
+    torch.manual_seed(8)
+    model = T.build_model(cfg)
+    gen = torch.Generator().manual_seed(9)
+    x = lambda: torch.rand(8, 64, generator=gen) * 1.6 - 0.8      # noqa: E731
+    return TV2, cfg, model, T.PairSet(x(), x(), x()), T.Norms(var_x=1.0, var_x12=1.0, gamma=None)
+
+
+def test_v2_warmup_loss_is_rec_id_hp_and_variance_only():
+    TV2, cfg, model, b, norms = _toy_v2()
+    assert cfg.lam_id == 3.0 and cfg.lam_tail == 0.0 and cfg.gamma_h1 == 0.3 and cfg.lam_hp > 0
+    TV2.reset_step_counter()
+    total, parts = TV2.compute_losses_v2(model, b, norms, 0.0, cfg)
+    assert float(parts["gamma"]) == 0.0 and float(parts["id"]) > 0 and float(parts["hp"]) > 0
+    expect = parts["rec"] + cfg.lam_id * parts["id"] + cfg.lam_hp * parts["hp"] + cfg.lam_var * parts["var"]
+    assert abs(float(total.detach()) - float(expect)) <= 1e-6 * float(expect)
+
+
+def test_v2_h1_is_on_after_step_1000():
+    TV2, cfg, model, b, norms = _toy_v2()
+    TV2._STEP[0] = 2000
+    _, parts = TV2.compute_losses_v2(model, b, norms, 1.0, cfg)
+    assert abs(float(parts["gamma"]) - 0.15) < 1e-7
+    assert float(parts["slope_rec"]) > 0 and float(parts["slope_comp"]) > 0
+
+
+def test_v2_step_counter_cross_checks_w_and_skips_validation():
+    TV2, cfg, model, b, norms = _toy_v2()
+    TV2.reset_step_counter()
+    TV2.compute_losses_v2(model, b, norms, 0.0, cfg)
+    with torch.no_grad():
+        TV2.compute_losses_v2(model, b, norms, 1.0, cfg)
+    assert TV2.steps_counted() == 1
+    with pytest.raises(RuntimeError, match="out of sync"):
+        TV2.compute_losses_v2(model, b, norms, 0.5, cfg)          # צעד 1 מצפה ל־ w = 0

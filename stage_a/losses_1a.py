@@ -7,6 +7,10 @@
 - `L_tail`: האנרגיה של f∘g מעל דרגה 8, על n צמתים מהסוג הראשון. עם n = 65 (deg(f∘g) ≤ 64)
   הממוצע שווה בדיוק ל־Σ_{m≥9} c_m²/2. עם n = 37, ‏T_37 ≡ 0 ו־T_m, T_{74−m} מתאבכים בסימן הפוך.
 - `slope_loss`: ‏mean((dy − dŷ)²) / sg(mean(dy²)) על 64 הנקודות האחידות.
+
+שלב 1a-v2 (docs/specs/2026-12-08-stage-1a-v2.md, סעיף 3):
+- `high_pass_loss`: ‏mean_rows Σ_{k=6,7,8} k²·z_k² על הקוד אחרי ה־clamp. הגרדיאנט לפי z הוא אפס בדיוק ב־k = 0..5.
+- `schedule_v2`: ‏w (ה־ramp הקיים של L_eq ו־L_comp) ו־γ_eff של H1, כפונקציה של מספר הצעד.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ ANCHOR_NAMES = ("s0", "s1")
 # הדגימה של כל עוגן כפולינום ב־t, והקוד המדויק שלו בבסיס צ'בישב (t³ = (3T_1 + T_3)/4)
 ANCHOR_TARGETS = {"s0": {1: 0.85}, "s1": {1: 0.85 - 0.25 * 0.75, 3: -0.25 * 0.25}}
 TAIL_NODES = 65
+K_HIGH = (6, 7, 8)
 
 
 def anchor_samples(dtype=torch.float32, device=None) -> Tensor:
@@ -81,3 +86,19 @@ def clamp_preimage(z_out: Tensor, r_max: float = M.R_MAX, p: float = M.P_CLAMP,
     r = r_out / (1.0 - (r_out / r_max) ** p) ** (1.0 / p)
     deriv = (1.0 + (r / r_max) ** p) ** (-1.0 - 1.0 / p)
     return z_out * (r / r_out), r, deriv
+
+
+# ---------- שלב 1a-v2 ----------
+
+def high_pass_loss(z: Tensor) -> Tensor:
+    """‏L_hp = mean over rows of Σ_{k=6,7,8} k²·z_k². z: [..., N+1], הקוד אחרי ה־clamp."""
+    k = torch.tensor(K_HIGH, dtype=z.dtype, device=z.device)
+    return (k ** 2 * z[..., K_HIGH[0]:K_HIGH[-1] + 1] ** 2).sum(-1).mean()
+
+
+def schedule_v2(step: int, warmup: int = 500, ramp: int = 1500, h1_start: int = 1000, h1_end: int = 3000,
+                gamma: float = 0.3) -> dict:
+    """המשקלים בצעד `step` (מ־0). ‏w זהה לנוסחה של `train_sanity.train_one` עם warmup קבוע."""
+    w = 0.0 if step < warmup else min(1.0, (step - warmup + 1) / ramp)
+    g = gamma * min(1.0, max(0.0, (step - h1_start) / (h1_end - h1_start)))
+    return {"w": w, "gamma_h1": g}
