@@ -9,3 +9,6 @@ __pycache__/
 results/**/*.npz
 results/sprint4/runs/
 results/sprint4/data/
+results/stage_1a/runs/
+results/stage_1a/data/
+results/stage_1a_smoke/
