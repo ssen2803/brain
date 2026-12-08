@@ -1,0 +1,50 @@
+{
+ "cheb": {
+  "0": "hpo/cheb/c5/s0",
+  "1": "hpo/cheb/c5/s1",
+  "2": "main/cheb/s2",
+  "3": "main/cheb/s3",
+  "4": "main/cheb/s4",
+  "5": "main/cheb/s5",
+  "6": "main/cheb/s6",
+  "7": "main/cheb/s7",
+  "8": "main/cheb/s8",
+  "9": "main/cheb/s9"
+ },
+ "matrix": {
+  "0": "hpo/matrix/c2/s0",
+  "1": "hpo/matrix/c2/s1",
+  "2": "main/matrix/s2",
+  "3": "main/matrix/s3",
+  "4": "main/matrix/s4",
+  "5": "main/matrix/s5",
+  "6": "main/matrix/s6",
+  "7": "main/matrix/s7",
+  "8": "main/matrix/s8",
+  "9": "main/matrix/s9"
+ },
+ "latent_mlp": {
+  "0": "hpo/latent_mlp/c2/s0",
+  "1": "hpo/latent_mlp/c2/s1",
+  "2": "main/latent_mlp/s2",
+  "3": "main/latent_mlp/s3",
+  "4": "main/latent_mlp/s4",
+  "5": "main/latent_mlp/s5",
+  "6": "main/latent_mlp/s6",
+  "7": "main/latent_mlp/s7",
+  "8": "main/latent_mlp/s8",
+  "9": "main/latent_mlp/s9"
+ },
+ "additive": {
+  "0": "hpo/additive/c2/s0",
+  "1": "hpo/additive/c2/s1",
+  "2": "main/additive/s2",
+  "3": "main/additive/s3",
+  "4": "main/additive/s4",
+  "5": "main/additive/s5",
+  "6": "main/additive/s6",
+  "7": "main/additive/s7",
+  "8": "main/additive/s8",
+  "9": "main/additive/s9"
+ }
+}

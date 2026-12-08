@@ -1,0 +1,14 @@
+{
+ "0": {
+  "switch_match": true,
+  "max_val_abs_diff": 0.0,
+  "best_step": 7000,
+  "seconds": 267.22052359580994
+ },
+ "1": {
+  "switch_match": true,
+  "max_val_abs_diff": 0.0,
+  "best_step": 6500,
+  "seconds": 307.7903833389282
+ }
+}
