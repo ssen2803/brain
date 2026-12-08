@@ -1,4 +1,11 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Heavy or regenerable artifacts: checkpoints, cached datasets, per-run training logs.
+# Reports (.md), plots (.png) and summary JSON under results/ are tracked.
+*.pt
+*.log
 results/**/*.npz
+results/sprint4/runs/
+results/sprint4/data/
