@@ -1,0 +1,23 @@
+{
+ "m1": {
+  "overrides": {
+   "lam_tail": 0.01,
+   "tail_nodes": 65
+  },
+  "tags": {
+   "0": "hpo/m1/c1/s0",
+   "1": "main/m1/s1"
+  }
+ },
+ "m2": {
+  "overrides": {
+   "lam_tail": 0.01,
+   "gamma_h1": 0.3,
+   "tail_nodes": 65
+  },
+  "tags": {
+   "0": "hpo/m2/c1/s0",
+   "1": "main/m2/s1"
+  }
+ }
+}

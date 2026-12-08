@@ -259,11 +259,11 @@ def plot_family(R: dict, oracle_fam: dict, outpath: Path) -> None:
             gm = np.exp(np.log(vals).mean(0))
             ax.plot(ks + off, gm, color=COLORS[m], linewidth=1.6, label=LABELS[m], zorder=2)
             ends[m] = gm[-1]
-        placed = []                                     # תוויות ישירות בלי התנגשות: רווח של 0.14 עשורים לפחות
+        placed = []                                     # תוויות ישירות בלי התנגשות: רווח של 0.22 עשורים לפחות
         for m in sorted(ends, key=lambda q: ends[q]):
             ly = np.log10(ends[m])
-            if placed and ly < placed[-1] + 0.14:
-                ly = placed[-1] + 0.14
+            if placed and ly < placed[-1] + 0.22:
+                ly = placed[-1] + 0.22
             placed.append(ly)
             ax.text(ks[-1] + 0.22, 10 ** ly, SHORT[m], fontsize=7.5, color=SE.INK2, va="center")
         ax.set_xticks(KS)

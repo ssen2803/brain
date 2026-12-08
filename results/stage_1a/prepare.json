@@ -1,0 +1,131 @@
+{
+ "eps": {
+  "eps": 0.001,
+  "rates": {
+   "0.001": 0.9999166666666667
+  },
+  "passed": true
+ },
+ "folding_share_by_family": {
+  "A": 0.0,
+  "B": 0.0,
+  "C": 0.9966666666666667,
+  "D": 0.0
+ },
+ "timing": {
+  "warm": 50,
+  "steps": 300,
+  "reps": 2,
+  "lam_tail": 0.1,
+  "max_overhead": 0.15,
+  "max_rel_err": 0.02,
+  "seconds_per_step": {
+   "37": [
+    0.011977037666753555,
+    0.010200710666637558
+   ],
+   "65": [
+    0.010414483000058681,
+    0.0103046776666694
+   ]
+  },
+  "t37": 0.011088874166695555,
+  "t65": 0.010359580333364041,
+  "overhead": -0.06576806827891354,
+  "tail_nodes": 65,
+  "c5_val_tail_rel_err_37_vs_65": 6.975437780859108e-16
+ },
+ "c5_seed0_reference": {
+  "val_type": {
+   "A": {
+    "n": 1000,
+    "type_preserved": 0.991,
+    "monotone_kept": 0.991,
+    "extrema_preserved": null,
+    "n_folding": 0,
+    "amp_ratio_p50": 1.0233558112914536,
+    "n_ext_true_p50": 0.0,
+    "n_ext_hat_p50": 0.0
+   },
+   "B": {
+    "n": 800,
+    "type_preserved": 0.97,
+    "monotone_kept": 0.97,
+    "extrema_preserved": null,
+    "n_folding": 0,
+    "amp_ratio_p50": 1.0102605972023027,
+    "n_ext_true_p50": 0.0,
+    "n_ext_hat_p50": 0.0
+   },
+   "C": {
+    "n": 1200,
+    "type_preserved": 0.8016666666666666,
+    "monotone_kept": 0.0,
+    "extrema_preserved": 0.8043478260869565,
+    "n_folding": 1196,
+    "amp_ratio_p50": 0.9912638593220502,
+    "n_ext_true_p50": 2.0,
+    "n_ext_hat_p50": 2.0
+   },
+   "D": {
+    "n": 1000,
+    "type_preserved": 0.917,
+    "monotone_kept": 0.917,
+    "extrema_preserved": null,
+    "n_folding": 0,
+    "amp_ratio_p50": 1.0157366680731887,
+    "n_ext_true_p50": 0.0,
+    "n_ext_hat_p50": 0.0
+   }
+  },
+  "energy_val": 0.15072753891325372,
+  "val_tail": {
+   "37": 9.714463508840632e-06,
+   "65": 9.714463508840625e-06
+  },
+  "anchor": {
+   "L_id": 0.003755930345505476,
+   "codes": [
+    [
+     -0.0022897215094417334,
+     0.8353309035301208,
+     -0.0025296411477029324,
+     0.00644057709723711,
+     0.0003588706022128463,
+     8.728633838472888e-05,
+     -0.0002626845962367952,
+     -0.00018985838687513024,
+     -9.557732846587896e-05
+    ],
+    [
+     -0.006432871334254742,
+     0.6275671124458313,
+     -0.005688182078301907,
+     -0.015674788504838943,
+     0.000380438519641757,
+     -0.000719041156116873,
+     -5.7385444961255416e-05,
+     -0.00024087654310278594,
+     -6.928075890755281e-05
+    ]
+   ]
+  }
+ },
+ "admissibility": {
+  "energy_min": 0.15,
+  "c_type_min": 0.8016666666666666
+ },
+ "precision": {
+  "torch": "2.11.0+cu128",
+  "cuda_available": true,
+  "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+  "matmul_allow_tf32": false,
+  "cudnn_allow_tf32": false,
+  "float32_matmul_precision": "highest",
+  "cudnn_benchmark": false,
+  "deterministic_algorithms": true,
+  "cuda": "12.8",
+  "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU"
+ },
+ "seconds": 15.575029373168945
+}
