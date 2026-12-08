@@ -1,0 +1,191 @@
+{
+ "chosen": {
+  "ci": 0,
+  "lam_hp": 0.01,
+  "select_mean": 0.0036687807587441057
+ },
+ "any_admissible": true,
+ "configs": [
+  {
+   "ci": 0,
+   "lam_hp": 0.01,
+   "seeds": {
+    "0": {
+     "tag": "hpo/c0/s0",
+     "select": 0.0036684490041807294,
+     "energy_val": 0.19975535605766115,
+     "c_type": 0.9583333333333334,
+     "drift": 1.0676037480851206,
+     "clip": 0.012203389830508475,
+     "L_id": 3.616434696596116e-05,
+     "val_hp": {
+      "triplet": 0.0587938533647625,
+      "singles": 0.00534333419599527,
+      "x12": 0.16569489170229695
+     },
+     "best_step": 24500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.00040245717841186417,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    },
+    "1": {
+     "tag": "hpo/c0/s1",
+     "select": 0.003669112513307482,
+     "energy_val": 0.20019526195760415,
+     "c_type": 0.9666666666666667,
+     "drift": 1.0139032068598297,
+     "clip": 0.015220338983050847,
+     "L_id": 5.4443025874206796e-05,
+     "val_hp": {
+      "triplet": 0.06048201729797291,
+      "singles": 0.006123759351802009,
+      "x12": 0.16919853319031472
+     },
+     "best_step": 29500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.00040128795621212734,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    }
+   },
+   "admissible": true,
+   "select_mean": 0.0036687807587441057
+  },
+  {
+   "ci": 1,
+   "lam_hp": 0.03,
+   "seeds": {
+    "0": {
+     "tag": "hpo/c1/s0",
+     "select": 0.003960039059165865,
+     "energy_val": 0.19875105470540746,
+     "c_type": 0.9591666666666666,
+     "drift": 1.024773514045774,
+     "clip": 0.015627118644067798,
+     "L_id": 2.0598776245606132e-05,
+     "val_hp": {
+      "triplet": 0.048112320119805284,
+      "singles": 0.0043164132417879975,
+      "x12": 0.13570413387583985
+     },
+     "best_step": 28500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.0003502934817359969,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    },
+    "1": {
+     "tag": "hpo/c1/s1",
+     "select": 0.003922958567272872,
+     "energy_val": 0.19895800742658776,
+     "c_type": 0.9666666666666667,
+     "drift": 1.01673740962507,
+     "clip": 0.012338983050847458,
+     "L_id": 4.7819783503655344e-05,
+     "val_hp": {
+      "triplet": 0.04965505839063927,
+      "singles": 0.004813412618870833,
+      "x12": 0.13933834993417618
+     },
+     "best_step": 29500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.00034775306836726125,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    }
+   },
+   "admissible": true,
+   "select_mean": 0.0039414988132193685
+  },
+  {
+   "ci": 2,
+   "lam_hp": 0.1,
+   "seeds": {
+    "0": {
+     "tag": "hpo/c2/s0",
+     "select": 0.005118159577250481,
+     "energy_val": 0.19571536710228846,
+     "c_type": 0.9683333333333334,
+     "drift": 1.0134519631794963,
+     "clip": 0.013966101694915254,
+     "L_id": 3.416990875848569e-05,
+     "val_hp": {
+      "triplet": 0.029975037974347647,
+      "singles": 0.0025641316603879426,
+      "x12": 0.08479685060226706
+     },
+     "best_step": 29500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.0002442171513798993,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    },
+    "1": {
+     "tag": "hpo/c2/s1",
+     "select": 0.005074657034128904,
+     "energy_val": 0.19611092201271285,
+     "c_type": 0.9625,
+     "drift": 1.0180041259594426,
+     "clip": 0.015389830508474577,
+     "L_id": 3.377404937054962e-05,
+     "val_hp": {
+      "triplet": 0.03042494903662764,
+      "singles": 0.002628080995871789,
+      "x12": 0.08601868511813934
+     },
+     "best_step": 29500,
+     "gamma_at_best": 0.3,
+     "val_tail_65": 0.00024282403037682564,
+     "checks": {
+      "L_id": true,
+      "drift": true,
+      "clip": true,
+      "energy": true,
+      "c_type": true
+     },
+     "admissible": true
+    }
+   },
+   "admissible": true,
+   "select_mean": 0.0050964083056896925
+  }
+ ],
+ "admissibility": {
+  "L_id_max": 0.001,
+  "drift_max": 1.5,
+  "clip_max": 0.15,
+  "energy_min": 0.15,
+  "c_type_min": 0.9
+ }
+}

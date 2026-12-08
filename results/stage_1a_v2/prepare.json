@@ -1,0 +1,90 @@
+{
+ "eps": {
+  "eps": 0.001,
+  "rates": {
+   "0.001": 0.9999166666666667
+  },
+  "passed": true
+ },
+ "eps_source": "results/stage_1a/prepare.json",
+ "L_hp_truth_test_singles": 0.0045315913619229705,
+ "L_hp_truth_val_lsq": {
+  "triplet": 0.07874220879205679,
+  "singles": 0.004744146833744757,
+  "x12": 0.22673833270868085
+ },
+ "L_hp_val_c5": {
+  "0": {
+   "triplet": 0.003322872851144968,
+   "singles": 0.0001867148529201356,
+   "x12": 0.009595188847594631
+  },
+  "1": {
+   "triplet": 0.002035614371996368,
+   "singles": 0.00014563016025594876,
+   "x12": 0.005815582795477206
+  },
+  "2": {
+   "triplet": 0.0034740816285785295,
+   "singles": 0.0001873200977214904,
+   "x12": 0.01004760469029261
+  },
+  "3": {
+   "triplet": 0.0020897977189434213,
+   "singles": 0.0001608917094858523,
+   "x12": 0.00594760973785856
+  },
+  "4": {
+   "triplet": 0.0037285983721999172,
+   "singles": 0.00019196857643784195,
+   "x12": 0.010801857963724067
+  }
+ },
+ "L_hp_val_stage_1a": {
+  "m1/s0": {
+   "triplet": 0.06300278606120951,
+   "singles": 0.005367390777717013,
+   "x12": 0.17827357662819454
+  },
+  "m1/s1": {
+   "triplet": 0.10968937780586024,
+   "singles": 0.05062593181023353,
+   "x12": 0.2278162697971137
+  },
+  "m2/s0": {
+   "triplet": 0.06863495889804101,
+   "singles": 0.0078037359712114064,
+   "x12": 0.19029740475170023
+  },
+  "m2/s1": {
+   "triplet": 0.9889027770734572,
+   "singles": 0.8479032992540624,
+   "x12": 1.270901732712247
+  }
+ },
+ "lam_hp_grid": [
+  0.01,
+  0.03,
+  0.1
+ ],
+ "admissibility": {
+  "L_id_max": 0.001,
+  "drift_max": 1.5,
+  "clip_max": 0.15,
+  "energy_min": 0.15,
+  "c_type_min": 0.9
+ },
+ "precision": {
+  "torch": "2.11.0+cu128",
+  "cuda_available": true,
+  "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+  "matmul_allow_tf32": false,
+  "cudnn_allow_tf32": false,
+  "float32_matmul_precision": "highest",
+  "cudnn_benchmark": false,
+  "deterministic_algorithms": true,
+  "cuda": "12.8",
+  "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU"
+ },
+ "seconds": 0.36890649795532227
+}

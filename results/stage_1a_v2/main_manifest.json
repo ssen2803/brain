@@ -1,0 +1,21 @@
+{
+ "v2": {
+  "overrides": {
+   "lam_hp": 0.01
+  },
+  "tags": {
+   "0": "hpo/c0/s0",
+   "1": "hpo/c0/s1",
+   "2": "main/s2",
+   "3": "main/s3",
+   "4": "main/s4"
+  },
+  "probes": {
+   "0": "probes/s0",
+   "1": "probes/s1",
+   "2": "probes/s2",
+   "3": "probes/s3",
+   "4": "probes/s4"
+  }
+ }
+}
