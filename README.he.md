@@ -1,22 +1,94 @@
-# brain: שלב A (פרויקט הקורס, ספרינטים 0–4)
+# brain: מרחבים לטנטיים אלגבריים, שלב אחר שלב
 
 [English](README.md)
 
-אוטואנקודר הומומורפי עם לטנט צ'בישב: מקודד ממפה `f: [-1,1] → [-1,1]` (64 דגימות) ל־9 מקדמי צ'בישב (`N = 8`), והרכבה `compose(f, g) = f∘g` במנוע של 37 נקודות. ההשוואה היא מול שלוש אלגברות לטנטיות חלופיות.
+## המטרה ארוכת הטווח
 
-השלב סגור בתגית `stage-a-course-final`. המפרטים שנרשמו מראש נמצאים ב־`docs/specs/`.
+הפרויקט יוצא מתזה על הפערים בין בינה מלאכותית למוח. לפי התזה הם מסתכמים בשלוש בעיות: ניהול דינמי של תהליכים, ייצוג לטנטי יעיל של אובייקטים מתמטיים שונים, וניהול זיכרון לטווח קצר ולטווח ארוך. ארכיטקטורת היעד היא צינור חישובי אחד, בהשראת המוח, שבנוי משלושה תתי־מכלולים. כל תת־מכלול עונה על אחד הפערים:
+
+1. **תת־מכלול 1: פירוק תופעות לטורי ייצוג במרחב לטנטי מרכזי.** תופעה או טרנספורמציה ממופה לייצוג מבני, שבו הפעולה עליה הופכת לאלגברה. המועמד הנוכחי הוא מונואיד צ'בישב לאופרטורים לא־הפיכים: מפה נשמרת כמקדמי צ'בישב שלה, והרכבה של שתי מפות היא פעולה קבועה ומדויקת על המקדמים.
+2. **תת־מכלול 2: הקצאה דינאמית מותאמת־גיאומטריה.** לוקח את התובנה המבנית שנוסחה בתת־מכלול 1, ומקצה לפיה נוירונים לרשת שהגיאומטריה שלה מותאמת לבעיה.
+3. **תת־מכלול 3: זיכרון גרפי מוצהר וממושקל.** מקשר בין תופעות ומסקנות כגרף מפורש, עם משקל ומסלול היסק מוצהר, כך שהזיכרון יהיה יעיל, ניתן לביקורת ושואף לאמינות.
+
+כל מה שיש בריפו עד עכשיו שייך ל**תת־מכלול 1**. השאלה שעוברת דרך כל השלבים: האם מקודד נלמד יכול למפות אובייקטים למרחב לטנטי שבו הרכבה היא פעולה אלגברית קבועה, והאם המבנה הזה מכליל לשרשראות ארוכות יותר מכל מה שהמודל ראה באימון.
+
+## שיטת העבודה
+
+- **מפל מים לכיוון, ספרינטים קצרים לביצוע.** כל שלב נקשר לארכיטקטורה הסופית לפני שהוא מתחיל.
+- **שערים רשומים מראש.** המפרט ותנאי המעבר של כל שלב נשמרים ב־[`docs/specs/`](docs/specs/) לפני הריצות שבודקות אותם. תנאי שנכשל נספר ככישלון, ושום סף לא מוקל בדיעבד.
+- **עצירה אחרי כל דוח.** שום שלב לא ממשיך לפני שהתוצאות נבחנו.
+- **דטרמיניזם מלא.** ‏FP32 IEEE, בלי TF32, ואלגוריתמים דטרמיניסטיים על CUDA. האימון ניתן לשחזור לכל זרע על אותה חומרה.
+
+הדוחות ב־`results/` כתובים בעברית; התוויות בגרפים באנגלית.
+
+## מצב השלבים
+
+| שלב | השאלה | התוצאה | איפה |
+|---|---|---|---|
+| A (ספרינטים 0–4) | האם לטנט צ'בישב עם מנוע הרכבה קפוא מנצח אלגברות לטנטיות אחרות בשרשראות ארוכות של מפות חד־ממדיות? | מנצח לטנט מטריצה 3×3 פי ~10 ב־`k = 3, 4`, ב־10 מתוך 10 זרעים. אבל חלק מהיתרון בא מהחלקת הדרגות הגבוהות | תגית `stage-a-course-final` |
+| 1A | האם הלטנט יכול להיות נאמן לספקטרום האמיתי, כולל מפות מתקפלות, במקום להחליק אותו? | הניסיון הראשון נכשל בשער. התיקון, 1a-v2, עבר את כל 14 התנאים ב־5 מתוך 5 זרעים | תגית `stage-1a-final` (הגרסה הזו) |
+| 1B | האם אותה אלגברה עובדת על עיוותים מרחביים של תמונות דו־ממדיות, בפיקוח מפיקסלים בלבד ובלי עוגנים? | בעבודה, עוד לא פורסם | — |
+
+## שלב 1A: נאמנות ספקטרלית
+
+### למה
+
+המודל הסופי של שלב A (`c5`) סגר את ה־retract לתת־קטע שנמצא בספרינט 3b, אבל שילם על זה בכיווץ ספקטרלי:
+- סקלת הלטנט לא הייתה מכוילת (`|a| = 1.14`).
+- הפיזור של מקדמים 5–8 ירד ל־0.10–0.28 מהאמת.
+- מפות מתקפלות (לא מונוטוניות) שוטחו: מרחק 0.349 מההטלה שלהן, מול 0.001–0.008 במפות מונוטוניות.
+- ב־`k = 4` המודל היה רחוק פי 24 מרצפת האורקל.
+
+### מה נוסה
+
+שלב 1A משאיר את המודל, הדאטה, סט המבחן וההיפר־פרמטרים של שלב A (`N = 8`, מנוע 37 הצמתים, המפענח הנלמד), ולכן הוא בר־השוואה ישירה מול `c5` ומול Latent-MLP. משתנים רק ההפסדים:
+
+- **שני עוגנים נועלים את חופש הכיול.** מפענח נלמד משאיר הצמדה חופשית `f ↦ a·f(y/a) + c`. העוגן הליניארי `0.85·t` לבדו עיוור למתיחה. עוגן קובי `0.85·t − 0.25·t³` קובע את `|a|` ואת ההזזה, ומשאיר רק `±id`.
+- **הניסיון הראשון (1A)** הסיר את קנס המקדמים `L_reg` ובדק שני מודלים על 2 זרעים. M1 הוסיף את העוגנים וקנס על זנב ההרכבה `L_tail`. M2 הוסיף גם איבר H1 (נגזרת) על השחזור. השער נכשל. M1 עבר 12 מתוך 14 תנאים. M2 עבר את כל 14 בזרע 0, אבל זרע 1 לא התכנס (`|a| = 0.765`, ו־64% מהצעדים עברו clipping). ‏`L_tail` התברר כלא פעיל.
+- **התיקון (1a-v2)** הסיר את `L_tail` והוסיף קנס על הדרגות הגבוהות, `L_hp = Σ_{k=6..8} k² z_k²` (‏`λ_hp = 0.01`, שנבחר ב־mini-HPO). הוא גם העלה את משקל העוגנים ל־`λ_id = 3`, והכניס את איבר ה־H1 בהדרגה בצעדים 1,000–3,000, במקום במשקל מלא מצעד 0.
+
+### התוצאה
+
+שער 1a-v2 דרש את כל 14 התנאים (כיול, אי־השטחה, הכללה ויציבות) ב־5 מתוך 5 זרעים. כולם עברו, ושום סף לא הוקל. השוליים הצרים ביותר היו בשימור הקיצון של מפות מתקפלות: 0.962–0.969, מול סף של 0.95.
+
+חציון שגיאת הפלט `e_out` על סט המבחן של שלב A (2,000 שרשראות), חציון על 5 זרעים:
+
+| `k` | 1a-v2 | פי כמה טוב מ־`c5` | פי כמה טוב מ־Latent-MLP | ÷ אורקל |
+|---|---|---|---|---|
+| 1 | 6.7e-5 | ×8.9 | ×0.73 (Latent-MLP טוב יותר) | – |
+| 2 | 1.5e-4 | ×11 | ×3.1 | 70 |
+| 4 | 7.9e-4 | ×14 | ×19 | 1.77 |
+| 6 | 3.5e-3 | ×9.0 | ×23 | 1.12 |
+
+![שגיאת הפלט של 1a-v2 לפי משפחה](results/stage_1a_v2/e_out_by_family_v2.png)
+
+- **ההיפוך משלב A נעלם.** בספרינט 4, Latent-MLP ניצח את צ'בישב ב־`k = 2, 3`. כאן 1a-v2 מנצח מ־`k = 2` והלאה.
+- **שרשראות עם מפה מתקפלת כמעט על רצפת האורקל:** 1.76e-3 מול 1.44e-3 ב־`k = 4`. הפער שנשאר הוא בשרשראות המונוטוניות (פי 21 מהאורקל ב־`k = 4`). זו רצפת המקודד־מפענח, לא קטיעה.
+- **הלטנט מכויל:** `|a|` הוא 0.987–0.991 בכל הזרעים, ו־R² הליניארי למקדמים האמיתיים הוא 0.9999.
+
+### מה התוצאה לא מראה
+
+- **התרומה של `L_hp` לא בודדה.** לא הייתה זרוע עם `λ_hp = 0`, והערך שנבחר יושב בקצה הרשת שנבדקה.
+- **שחזור של מפה בודדת עדיין חלש מזה של Latent-MLP**, בכ־27%.
+- **העוגנים הם פיקוח על שתי מפות ידועות.** הם נועלים את הכיול, אבל לא זמינים בכל מצב. שלב 1B מסיר אותם.
+
+דוחות מלאים: [`results/stage_1a/stage_1a_report.md`](results/stage_1a/stage_1a_report.md) (הניסיון הראשון, שנכשל) ו־[`results/stage_1a_v2/stage_1a_v2_report.md`](results/stage_1a_v2/stage_1a_v2_report.md) (המתכון שעבר). מפרטים: [`docs/specs/2026-12-08-stage-1a-spectral-fidelity.md`](docs/specs/2026-12-08-stage-1a-spectral-fidelity.md) ו־[`docs/specs/2026-12-08-stage-1a-v2.md`](docs/specs/2026-12-08-stage-1a-v2.md).
+
+## שלב A: אוטואנקודר הומומורפי עם לטנט צ'בישב
+
+אוטואנקודר הומומורפי עם לטנט צ'בישב: מקודד ממפה `f: [-1,1] → [-1,1]` (64 דגימות) ל־9 מקדמי צ'בישב (`N = 8`). ההרכבה `compose(f, g) = f∘g` לא נלמדת: מנוע קפוא ודיפרנציאבילי דוגם ב־37 צמתי צ'בישב ומחזיר את ההטלה המדויקת `P_8(f∘g)`. מפענח נלמד מחזיר מהמקדמים 64 דגימות. המבחן הוא כמה טוב מתפענחת שרשרת של `k` מפות כשהמודל אומן רק על מפות בודדות ועל זוגות (`k ≤ 2`). ספרינט 4 משווה את הלטנט הזה לשלוש אלגברות לטנטיות חלופיות, עם אותו מקודד, אותו מפענח ואותו תקציב פרמטרים.
+
+השלב היה פרויקט קורס, מוגבל לספרינטים 0–4, וסגור בתגית `stage-a-course-final`. התוצאה העיקרית, ספרינט אחר ספרינט, והמגבלות שלה מפורטות ב־[README באנגלית](README.md#stage-a-a-homomorphic-autoencoder-with-a-chebyshev-latent) ובדוח [`results/sprint4/sprint4_report.md`](results/sprint4/sprint4_report.md).
 
 ## סביבה ודטרמיניזם
 
-| | שער 1, ‏3a, ‏3b, ‏3b-v2 | ספרינט 4, האבחון הפוסט־הוק, הבדיקות הסופיות |
+| | שער 1, ‏3a, ‏3b, ‏3b-v2 | ספרינט 4, האבחון הפוסט־הוק, שלב 1A, הבדיקות הסופיות |
 |---|---|---|
 | חומרה | CPU | NVIDIA GeForce RTX 3050 6GB Laptop GPU, ‏CUDA 12.8 |
-| פייתון | 3.14.7 (`C:\Python314\python.exe`) | 3.12.10 (`C:\Users\Sean\arch to imge\.venv\Scripts\python.exe`) |
+| פייתון | 3.14.7 | 3.12.10 |
 | torch | 2.14.0+cpu | 2.11.0+cu128 |
 | numpy | 2.5.2 | 2.5.4 |
 | אחר | matplotlib 3.11.1, ‏pytest 8.4.2 | matplotlib 3.11.2, ‏scipy 1.18.1, ‏pytest 9.2.0 |
-
-הסביבה של CUDA שייכת לפרויקט אחר ומשמשת כאן לקריאה בלבד. לא הותקן בה דבר.
 
 מדיניות הדיוק אחידה, ונקבעת ב־`stage_a.set_precision_policy()`:
 
@@ -26,22 +98,20 @@
 - `cudnn.benchmark = False`, ‏`cudnn.deterministic = True`, ‏`torch.use_deterministic_algorithms(True)`.
 - `CUBLAS_WORKSPACE_CONFIG=:4096:8`, נקבע ב־import של `stage_a`.
 
-`stage_a.precision_report()` מחזיר את המצב בפועל, וכל קובץ JSON של תוצאות שומר אותו יחד עם ה־commit.
-
-האימון דטרמיניסטי לכל זרע על אותה חומרה. תוצאות ספרינט 4 (GPU) אינן זהות ביט־לביט לאלה של 3b-v2 (CPU).
+`stage_a.precision_report()` מחזיר את המצב בפועל, וכל קובץ JSON של תוצאות שומר אותו יחד עם ה־commit. האימון דטרמיניסטי לכל זרע על אותה חומרה. תוצאות ספרינט 4 (GPU) אינן זהות ביט־לביט לאלה של 3b-v2 (CPU).
 
 ## שחזור
 
-כל הפקודות רצות משורש הריפו:
+כל הפקודות רצות משורש הריפו, עם שני מפרשים שתואמים לטבלה שלמעלה:
 
 ```powershell
-$CPU  = "C:\Python314\python.exe"
-$CUDA = "C:\Users\Sean\arch to imge\.venv\Scripts\python.exe"
+$CPU  = "path\to\cpu\python.exe"    # torch 2.14.0+cpu
+$CUDA = "path\to\cuda\python.exe"   # torch 2.11.0+cu128
 ```
 
 | שלב | פקודה | זמן משוער |
 |---|---|---|
-| בדיקות | `& $CUDA -m pytest stage_a/tests` | ~1 דקה |
+| בדיקות (103) | `& $CUDA -m pytest stage_a/tests` | ~1 דקה |
 | שער 1: רצפת האורקל | `& $CPU -m stage_a.oracle_eval --out results/gate1` | ~1 דקה |
 | ספרינט 3a: מפענח אנליטי | `& $CPU -m stage_a.train_sanity --out results/sanity_3a` | ~5 דקות |
 | ספרינט 3b: מפענח נלמד | `& $CPU -m stage_a.train_sanity_3b --out results/sanity_3b` | ~17 דקות |
@@ -52,34 +122,40 @@ $CUDA = "C:\Users\Sean\arch to imge\.venv\Scripts\python.exe"
 | ספרינט 4: probes | `& $CUDA -m stage_a.sprint4 probes --out results/sprint4 --workers 8` | |
 | ספרינט 4: הערכה ודוח | `& $CUDA -m stage_a.eval_sprint4 --out results/sprint4` | ~2 דקות |
 | אבחון retract פוסט־הוק | `& $CUDA -m stage_a.retract_posthoc` | ~2 דקות |
+| שלב 1A (הניסיון הראשון) | `& $CUDA -m stage_a.train_stage1a prepare`, אחר כך `hpo1`, ‏`hpo2`, ‏`main`; ואז `& $CUDA -m stage_a.eval_stage1a` | שעות |
+| שלב 1a-v2 | `& $CUDA -m stage_a.train_stage1a_v2 prepare`, אחר כך `hpo`, ‏`main`; ואז `& $CUDA -m stage_a.eval_stage1a_v2` | שעות |
 
 הערות:
 
-- ריצות ספרינט 4 הן תהליכים נפרדים שכותבים `done.json`, ולכן אפשר לעצור אותן ולהמשיך מאותה נקודה.
-- `SPRINT4_SMOKE=1` מריץ גרסה מקוצרת לבדיקת הצנרת.
+- ריצות ספרינט 4 הן תהליכים נפרדים שכותבים `done.json`, ולכן אפשר לעצור אותן ולהמשיך מאותה נקודה. `SPRINT4_SMOKE=1` מריץ גרסה מקוצרת לבדיקת הצנרת.
 - האבחון הפוסט־הוק קורא את ה־checkpoints של ספרינט 4 בלבד, ואינו מאמן.
-- ה־checkpoints (`*.pt`), הדאטה השמור (`*.npz`) ויומני הריצות (`results/sprint4/runs/`) אינם ב־git, כי אפשר לשחזר אותם בפקודות שלמעלה.
+- שלב 1A משתמש בדאטה של ספרינט 4 ומשווה מול ה־checkpoints שלו, ולכן צריך להריץ את ספרינט 4 קודם.
+- ה־checkpoints (`*.pt`), הדאטה השמור (`*.npz`) ויומני הריצות אינם ב־git, כי אפשר לשחזר אותם בפקודות שלמעלה.
 
 ## מפת התוצרים
 
 | שלב | דוח | גרפים |
 |---|---|---|
-| שער 1 | `results/gate1/gate1_report.md` | `results/gate1/t_vs_k_by_N.png`, ‏`results/gate1/exit_rates.png`, ‏`results/gate1/lipschitz_hist.png` |
-| 3a | `results/sanity_3a/sanity_report.md` | `results/sanity_3a/train_curves.png`, ‏`results/sanity_3a/grad_stability.png` |
-| 3b | `results/sanity_3b/sanity_3b_report.md`, ‏`results/sanity_3b/latent_functions_diag.md` | `results/sanity_3b/train_curves.png`, ‏`results/sanity_3b/grad_stability.png`, ‏`results/sanity_3b/latent_vs_truth.png`, ‏`results/sanity_3b/latent_functions_diag.png` |
-| 3b-v2 | `results/sanity_3b_v2/sanity_3b_v2_report.md` | `results/sanity_3b_v2/train_curves.png`, ‏`results/sanity_3b_v2/grad_stability.png`, ‏`results/sanity_3b_v2/latent_vs_truth.png`, ‏`results/sanity_3b_v2/latent_functions_diag.png` |
-| ספרינט 4 | `results/sprint4/sprint4_report.md` | `results/sprint4/e_out_by_k.png`, ‏`results/sprint4/paired_ratios.png`, ‏`results/sprint4/reencode_ratio.png`, ‏`results/sprint4/retrieval.png`, ‏`results/sprint4/val_curves.png` |
-| אבחון פוסט־הוק | `results/sprint4/retract_posthoc.md` | `results/sprint4/latent_functions_c5.png` |
+| שער 1 | `results/gate1/gate1_report.md` | `t_vs_k_by_N.png`, ‏`exit_rates.png`, ‏`lipschitz_hist.png` |
+| 3a | `results/sanity_3a/sanity_report.md` | `train_curves.png`, ‏`grad_stability.png` |
+| 3b | `results/sanity_3b/sanity_3b_report.md`, ‏`results/sanity_3b/latent_functions_diag.md` | `train_curves.png`, ‏`grad_stability.png`, ‏`latent_vs_truth.png`, ‏`latent_functions_diag.png` |
+| 3b-v2 | `results/sanity_3b_v2/sanity_3b_v2_report.md` | `train_curves.png`, ‏`grad_stability.png`, ‏`latent_vs_truth.png`, ‏`latent_functions_diag.png` |
+| ספרינט 4 | `results/sprint4/sprint4_report.md` | `e_out_by_k.png`, ‏`paired_ratios.png`, ‏`reencode_ratio.png`, ‏`retrieval.png`, ‏`val_curves.png` |
+| אבחון פוסט־הוק | `results/sprint4/retract_posthoc.md` | `latent_functions_c5.png` |
+| שלב 1A | `results/stage_1a/stage_1a_report.md` | `e_out_by_family.png`, ‏`latent_functions_stage1a.png` |
+| שלב 1a-v2 | `results/stage_1a_v2/stage_1a_v2_report.md` | `e_out_by_family_v2.png`, ‏`latent_functions_v2.png` |
 
-לכל דוח יש קובץ JSON מלא באותה תיקייה (`gate1.json`, ‏`sanity.json`, ‏`sanity_3b.json`, ‏`sanity_3b_v2.json`, ‏`sprint4.json`, ‏`retract_posthoc.json`). בחירת ה־HPO של ספרינט 4 נמצאת ב־`results/sprint4/hpo/hpo_selection.json`, ומיפוי הזרעים ל־checkpoints ב־`results/sprint4/main_manifest.json`.
+הגרפים נמצאים באותה תיקייה כמו הדוח שלהם, ולכל דוח יש קובץ JSON מלא באותה תיקייה. בחירות ה־HPO נמצאות ב־`results/sprint4/hpo/hpo_selection.json`, ‏`results/stage_1a/hpo{1,2}_selection.json` ו־`results/stage_1a_v2/hpo_selection.json`, ומיפוי הזרעים ל־checkpoints ב־`main_manifest.json` של כל שלב.
 
 ## מבנה הקוד
 
 - `stage_a/data_gen.py`: משפחות המפות והשרשראות.
 - `stage_a/cheb_engine.py`: מנוע ההרכבה.
 - `stage_a/models.py`, ‏`stage_a/baselines.py`: המודלים, כולל ארבע האלגברות של ספרינט 4.
-- `stage_a/train_sanity*.py`, ‏`stage_a/sprint4.py`: האימון.
-- `stage_a/oracle_eval.py`, ‏`stage_a/sanity_eval*.py`, ‏`stage_a/eval_sprint4.py`: ההערכה והדוחות.
+- `stage_a/train_sanity*.py`, ‏`stage_a/sprint4.py`: האימון של שלב A.
+- `stage_a/losses_1a.py`, ‏`stage_a/labels_1a.py`, ‏`stage_a/metrics_type.py`: ההפסדים של שלב 1A (עוגנים, זנב, H1, ‏`L_hp`), תוויות המשפחות ומדד שימור הסוג.
+- `stage_a/train_stage1a.py`, ‏`stage_a/train_stage1a_v2.py`: האימון של שלב 1A.
+- `stage_a/oracle_eval.py`, ‏`stage_a/sanity_eval*.py`, ‏`stage_a/eval_sprint4.py`, ‏`stage_a/eval_stage1a*.py`: ההערכה והדוחות.
 - `stage_a/diag_latent.py`, ‏`stage_a/retract_posthoc.py`: אבחון הלטנט.
 - `stage_a/tests/`: הבדיקות.
 
